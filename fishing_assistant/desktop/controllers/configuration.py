@@ -13,6 +13,8 @@ from fishing_assistant.config import (
     AppConfig,
     default_config,
     effective_roi_size,
+    normalize_recovery_attempt_limit,
+    normalize_runtime_error_retry_count,
     parse_resolution,
     resolution_label_for_size,
 )
@@ -215,6 +217,7 @@ class ConfigurationControllerMixin:
             self.clear_spin,
             self.cooldown_spin,
             self.runtime_retry_spin,
+            self.settings_runtime_retry_spin,
             self.catch_strategy_combo,
             self.fallback_delay_spin,
             self.latest_collect_spin,
@@ -227,6 +230,7 @@ class ConfigurationControllerMixin:
             self.recovery_hold_spin,
             self.recovery_cooldown_spin,
             self.recovery_attempt_limit_spin,
+            self.settings_recovery_limit_spin,
             self.recovery_forward_interval_spin,
             self.recovery_forward_taps_spin,
             self.recovery_w_only_count_spin,
@@ -257,7 +261,11 @@ class ConfigurationControllerMixin:
         self.trigger_spin.setValue(config.trigger_consecutive_frames)
         self.clear_spin.setValue(config.clear_consecutive_frames)
         self.cooldown_spin.setValue(config.press_cooldown_ms)
-        self.runtime_retry_spin.setValue(config.runtime_error_retry_count)
+        runtime_retry = normalize_runtime_error_retry_count(
+            config.runtime_error_retry_count
+        )
+        self.runtime_retry_spin.setValue(runtime_retry)
+        self.settings_runtime_retry_spin.setValue(runtime_retry)
         self._select_combo_data(self.catch_strategy_combo, config.catch_strategy)
         self.fallback_delay_spin.setValue(config.fallback_collect_delay_seconds)
         self.latest_collect_spin.setValue(
@@ -273,7 +281,11 @@ class ConfigurationControllerMixin:
         self.idle_max_spin.setValue(config.idle_red_pixel_max)
         self.recovery_hold_spin.setValue(config.recovery_key_hold_ms)
         self.recovery_cooldown_spin.setValue(config.recovery_cooldown_ms)
-        self.recovery_attempt_limit_spin.setValue(config.recovery_attempt_limit)
+        recovery_limit = normalize_recovery_attempt_limit(
+            config.recovery_attempt_limit
+        )
+        self.recovery_attempt_limit_spin.setValue(recovery_limit)
+        self.settings_recovery_limit_spin.setValue(recovery_limit)
         self.recovery_forward_interval_spin.setValue(
             config.recovery_forward_compensation_interval
         )
@@ -353,7 +365,10 @@ class ConfigurationControllerMixin:
             lambda value: self.engine.update_config(press_cooldown_ms=value)
         )
         self.runtime_retry_spin.valueChanged.connect(
-            lambda value: self.engine.update_config(runtime_error_retry_count=value)
+            self._runtime_error_retry_changed
+        )
+        self.settings_runtime_retry_spin.valueChanged.connect(
+            self._runtime_error_retry_changed
         )
         self.catch_strategy_combo.currentIndexChanged.connect(self._catch_strategy_changed)
         self.fallback_delay_spin.valueChanged.connect(
@@ -387,7 +402,10 @@ class ConfigurationControllerMixin:
             lambda value: self.engine.update_config(recovery_cooldown_ms=value)
         )
         self.recovery_attempt_limit_spin.valueChanged.connect(
-            lambda value: self.engine.update_config(recovery_attempt_limit=value)
+            self._recovery_attempt_limit_changed
+        )
+        self.settings_recovery_limit_spin.valueChanged.connect(
+            self._recovery_attempt_limit_changed
         )
         self.recovery_forward_interval_spin.valueChanged.connect(
             lambda value: self.engine.update_config(
@@ -503,6 +521,41 @@ class ConfigurationControllerMixin:
     def _threshold_changed(self, value: int) -> None:
         self.engine.update_config(fish_red_pixel_threshold=value)
         self._refresh_threshold_display(value)
+
+    def _runtime_error_retry_changed(self, value: int) -> None:
+        normalized = normalize_runtime_error_retry_count(value)
+        self.engine.update_config(runtime_error_retry_count=normalized)
+        self._sync_retry_limit_controls(runtime_error_retry_count=normalized)
+
+    def _recovery_attempt_limit_changed(self, value: int) -> None:
+        normalized = normalize_recovery_attempt_limit(value)
+        self.engine.update_config(recovery_attempt_limit=normalized)
+        self._sync_retry_limit_controls(recovery_attempt_limit=normalized)
+
+    def _sync_retry_limit_controls(
+        self,
+        *,
+        runtime_error_retry_count: int | None = None,
+        recovery_attempt_limit: int | None = None,
+    ) -> None:
+        if runtime_error_retry_count is not None:
+            for spin in (
+                getattr(self, "runtime_retry_spin", None),
+                getattr(self, "settings_runtime_retry_spin", None),
+            ):
+                if spin is not None and spin.value() != runtime_error_retry_count:
+                    blocker = QSignalBlocker(spin)
+                    spin.setValue(runtime_error_retry_count)
+                    del blocker
+        if recovery_attempt_limit is not None:
+            for spin in (
+                getattr(self, "recovery_attempt_limit_spin", None),
+                getattr(self, "settings_recovery_limit_spin", None),
+            ):
+                if spin is not None and spin.value() != recovery_attempt_limit:
+                    blocker = QSignalBlocker(spin)
+                    spin.setValue(recovery_attempt_limit)
+                    del blocker
 
     def _restore_recommended_settings(self) -> None:
         defaults = default_config()

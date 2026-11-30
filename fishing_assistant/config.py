@@ -31,6 +31,10 @@ STOP_HOTKEY_LABELS = {
     "none": "不启用", "esc": "Esc", "pause": "Pause",
     **{f"f{number}": f"F{number}" for number in (1, 2, 3, 4, 5, 6, 10, 11, 12)},
 }
+RUNTIME_ERROR_RETRY_MIN = 0
+RUNTIME_ERROR_RETRY_MAX = 9999
+RECOVERY_ATTEMPT_LIMIT_MIN = 1
+RECOVERY_ATTEMPT_LIMIT_MAX = 9999
 
 
 def normalize_stop_hotkey(value: object) -> str:
@@ -42,6 +46,28 @@ def stop_shortcuts_label(value: object) -> str:
     """当前可用的停止键；关闭额外停止键时仍保留 F8。"""
     key = normalize_stop_hotkey(value)
     return "F8" if key == "none" else f"F8 / {STOP_HOTKEY_LABELS[key]}"
+
+
+def normalize_runtime_error_retry_count(value: object) -> int:
+    """将临时错误重试次数规范到合法范围；非法值回退默认值 5。"""
+    if isinstance(value, bool):
+        return 5
+    try:
+        numeric = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError, OverflowError):
+        return 5
+    return max(RUNTIME_ERROR_RETRY_MIN, min(RUNTIME_ERROR_RETRY_MAX, numeric))
+
+
+def normalize_recovery_attempt_limit(value: object) -> int:
+    """将移动恢复失败上限规范到合法范围；非法值回退默认值 5。"""
+    if isinstance(value, bool):
+        return 5
+    try:
+        numeric = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError, OverflowError):
+        return 5
+    return max(RECOVERY_ATTEMPT_LIMIT_MIN, min(RECOVERY_ATTEMPT_LIMIT_MAX, numeric))
 
 
 def parse_resolution(value: str) -> tuple[int, int] | None:
@@ -103,7 +129,7 @@ class AppConfig:
     # 默认按实际游戏窗口/所选分辨率缩放；关闭后直接使用上面两个手动值。
     auto_scale_roi: bool = True
     poll_interval_ms: int = 75
-    # 临时截图、窗口或识别循环错误最多自动重试次数；0 表示立即暂停。
+    # 临时截图、窗口或识别循环错误最多自动重试次数（0–9999）；0 表示立即暂停。
     runtime_error_retry_count: int = 5
     # ok：OK FeatureSet 图片特征识别（默认）；pixel：旧版颜色/像素兼容识别。
     # 两种模式由用户明确选择，OK 模式不会自动回退到像素规则。
@@ -123,7 +149,7 @@ class AppConfig:
     recovery_cooldown_ms: int = 4500
     # ws：W/S 往返恢复；w_only：仅按 W 向前恢复。
     recovery_movement_mode: str = "ws"
-    # 连续移动恢复后仍未进入等待上钩状态时停止，避免角色不断移动离开钓鱼区。
+    # 连续移动恢复后仍未进入等待上钩状态时停止（1–9999），避免角色不断移动离开钓鱼区。
     recovery_attempt_limit: int = 5
     # 每累计指定次数的 W/S 恢复后，额外短按 W 进行向前补偿；周期为 0 时关闭。
     recovery_forward_compensation_interval: int = 2
@@ -304,12 +330,12 @@ def _config_from_raw(raw: dict) -> AppConfig:
         )
     except (TypeError, ValueError):
         raw["fixed_delay_latest_collect_seconds"] = 10.5
-    try:
-        raw["recovery_attempt_limit"] = max(
-            1, min(20, int(raw.get("recovery_attempt_limit", 5)))
-        )
-    except (TypeError, ValueError, OverflowError):
-        raw["recovery_attempt_limit"] = 5
+    raw["runtime_error_retry_count"] = normalize_runtime_error_retry_count(
+        raw.get("runtime_error_retry_count", 5)
+    )
+    raw["recovery_attempt_limit"] = normalize_recovery_attempt_limit(
+        raw.get("recovery_attempt_limit", 5)
+    )
     try:
         raw["recovery_forward_compensation_interval"] = max(
             0,

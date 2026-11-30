@@ -51,6 +51,10 @@ def verify_bundle(report_path: str) -> int:
             window.stop_hotkey_combo.setCurrentIndex(index)
             assert engine.config().stop_hotkey == key
             assert window.crafting_page.stop.text() == f"停止（{text}）"
+        window.settings_runtime_retry_spin.setValue(120)
+        assert engine.config().runtime_error_retry_count == 120 and window.runtime_retry_spin.value() == 120
+        window.settings_recovery_limit_spin.setValue(88)
+        assert engine.config().recovery_attempt_limit == 88 and window.recovery_attempt_limit_spin.value() == 88
         assert not REMOTE_PREVIEW_ENABLED
         checkmark = resource_path("fishing_assistant", "assets", "checkmark.svg")
         assert QSvgRenderer(str(checkmark)).isValid(), "checkbox SVG unavailable"

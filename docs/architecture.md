@@ -88,7 +88,8 @@ remote/                     预备 Android/中转项目，尚未默认启用
 | 自动制作子菜单 | `desktop/pages/crafting.py`；食物预留页在 `features/food/page.py` |
 | 悬浮栏暂停/继续 | `desktop/floating_status.py`、`desktop/controllers/floating_controls.py`、`automation/pause.py` |
 | 模式一/二/三的收杆策略 | `automation/fishing.py` |
-| W/S、仅 W、重试上限或续钓 | `automation/recovery.py` |
+| W/S、仅 W、移动恢复或续钓 | `automation/recovery.py` |
+| 临时错误重试与移动恢复上限 | `config.py`、`automation/monitor.py`、`desktop/pages/settings.py`、`desktop/pages/thresholds.py`、`desktop/pages/fishing.py`、`desktop/controllers/configuration.py` |
 | 图片匹配是否准确 | `vision/`；制作识别在 `features/crafting/recognition.py` |
 | 后台截图/按键是否生效 | `automation/capture.py`、`automation/input.py`、`window_target.py` |
 | 制作截图与点击坐标、窗口边框/DPI | `window_geometry.py`、`window_target.py` 的显式客户区通路 |

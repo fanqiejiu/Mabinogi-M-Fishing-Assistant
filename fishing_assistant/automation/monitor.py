@@ -9,7 +9,11 @@ from fishing_assistant.automation.models import (
     StaminaBarSample,
     _OperationCancelled,
 )
-from fishing_assistant.config import AppConfig
+from fishing_assistant.config import (
+    AppConfig,
+    normalize_recovery_attempt_limit,
+    normalize_runtime_error_retry_count,
+)
 
 
 class MonitorMixin:
@@ -151,8 +155,8 @@ class MonitorMixin:
                     if not self._operation_active(generation):
                         consecutive_failures = 0
                         continue
-                    retry_limit = max(
-                        0, min(20, config.runtime_error_retry_count)
+                    retry_limit = normalize_runtime_error_retry_count(
+                        config.runtime_error_retry_count
                     )
                     if consecutive_failures < retry_limit:
                         consecutive_failures += 1
@@ -166,9 +170,10 @@ class MonitorMixin:
                                 screen.close()
                             finally:
                                 screen = None
+                        backoff_shift = min(consecutive_failures - 1, 10)
                         delay = min(
                             self.MONITOR_RETRY_MAX_DELAY_SECONDS,
-                            0.25 * (2 ** (consecutive_failures - 1)),
+                            0.25 * (2 ** backoff_shift),
                         )
                         self._emit(
                             EventKind.WARNING,
@@ -464,7 +469,9 @@ class MonitorMixin:
             and now - self._last_press_at >= self.CAST_TRANSITION_GRACE_SECONDS
         )
         if idle_recovery_ready:
-            recovery_limit = max(1, min(20, int(config.recovery_attempt_limit)))
+            recovery_limit = normalize_recovery_attempt_limit(
+                config.recovery_attempt_limit
+            )
             if (
                 self._recovery_attempts_without_success >= recovery_limit
                 and now - self._last_recovery_at

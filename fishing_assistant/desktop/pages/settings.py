@@ -19,7 +19,13 @@ from fishing_assistant.constants import (
     GITHUB_REPOSITORY,
     REMOTE_PREVIEW_ENABLED,
 )
-from fishing_assistant.config import STOP_HOTKEY_LABELS
+from fishing_assistant.config import (
+    RECOVERY_ATTEMPT_LIMIT_MAX,
+    RECOVERY_ATTEMPT_LIMIT_MIN,
+    RUNTIME_ERROR_RETRY_MAX,
+    RUNTIME_ERROR_RETRY_MIN,
+    STOP_HOTKEY_LABELS,
+)
 from fishing_assistant.desktop.widgets import Card, DetailsPanel, ScrollSafeComboBox, ScrollSafeSlider
 from fishing_assistant.desktop.pages.sectioned import SectionedPage
 from fishing_assistant.diagnostics import LOG_DIR, VISION_DIAGNOSTICS_DIR
@@ -48,6 +54,62 @@ class SettingsPageMixin:
         row.addWidget(self.stop_hotkey_combo, 1)
         layout.addLayout(row)
         hint = QLabel("F8 始终保留开始 / 停止功能。")
+        hint.setObjectName("helper")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        return card
+
+    def _build_retry_limit_card(self) -> Card:
+        card = Card()
+        layout = QVBoxLayout(card)
+        configure_card_layout(layout)
+        layout.addLayout(
+            self._card_heading(
+                "失败重试次数",
+                "与“识别阈值”和“钓鱼设置”中的同名参数实时同步；支持直接输入自定义次数。",
+            )
+        )
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(8)
+        self.settings_runtime_retry_spin = self._spin_box(
+            RUNTIME_ERROR_RETRY_MIN, RUNTIME_ERROR_RETRY_MAX, 5, " 次"
+        )
+        self.settings_runtime_retry_spin.setAccessibleName("临时错误重试次数")
+        self.settings_runtime_retry_spin.setToolTip(
+            f"截图、窗口或识别循环出现临时异常时的最大自动重试次数"
+            f"（{RUNTIME_ERROR_RETRY_MIN}–{RUNTIME_ERROR_RETRY_MAX} 次，0 表示不重试立即停止）。"
+        )
+        self.settings_recovery_limit_spin = self._spin_box(
+            RECOVERY_ATTEMPT_LIMIT_MIN, RECOVERY_ATTEMPT_LIMIT_MAX, 5, " 次"
+        )
+        self.settings_recovery_limit_spin.setAccessibleName("移动恢复上限")
+        self.settings_recovery_limit_spin.setToolTip(
+            f"指南针连续移动恢复仍未进入等待上钩状态时的最大尝试次数"
+            f"（{RECOVERY_ATTEMPT_LIMIT_MIN}–{RECOVERY_ATTEMPT_LIMIT_MAX} 次）。"
+        )
+        grid.addWidget(
+            self._form_label(
+                "临时错误重试",
+                f"仅用于截图、窗口或识别循环异常，可自定义 {RUNTIME_ERROR_RETRY_MIN}–{RUNTIME_ERROR_RETRY_MAX} 次（0 表示不重试立即停止）",
+            ),
+            0,
+            0,
+        )
+        grid.addWidget(self.settings_runtime_retry_spin, 1, 0)
+        grid.addWidget(
+            self._form_label(
+                "移动恢复上限",
+                f"连续移动恢复失败达到上限后停止监测，可自定义 {RECOVERY_ATTEMPT_LIMIT_MIN}–{RECOVERY_ATTEMPT_LIMIT_MAX} 次",
+            ),
+            0,
+            1,
+        )
+        grid.addWidget(self.settings_recovery_limit_spin, 1, 1)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        layout.addLayout(grid)
+        hint = QLabel("支持直接输入自定义次数，修改后立即保存并与对应页面同步。")
         hint.setObjectName("helper")
         hint.setWordWrap(True)
         layout.addWidget(hint)
@@ -151,6 +213,7 @@ class SettingsPageMixin:
             self.remote_panel = RemotePanel(self.engine)
             general.addWidget(self.remote_panel)
         general.addWidget(self._build_hotkey_card())
+        general.addWidget(self._build_retry_limit_card())
         general.addWidget(self._build_voice_alert_card())
 
         floating_card = Card()

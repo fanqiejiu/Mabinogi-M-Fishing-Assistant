@@ -28,7 +28,13 @@ from fishing_assistant.automation.monitor import MonitorMixin
 from fishing_assistant.automation.pause import PauseControlMixin
 from fishing_assistant.automation.recovery import RecoveryMixin
 from fishing_assistant.automation.tasks import TaskControlMixin
-from fishing_assistant.config import AppConfig, load_config, save_config
+from fishing_assistant.config import (
+    AppConfig,
+    load_config,
+    normalize_recovery_attempt_limit,
+    normalize_runtime_error_retry_count,
+    save_config,
+)
 from fishing_assistant.diagnostics import record_error
 from fishing_assistant.features.fishing_history.store import (
     FishingHistoryRecord,
@@ -270,6 +276,16 @@ class FishingEngine(
         return self._fishing_history.summary()
 
     def update_config(self, **changes: object) -> AppConfig:
+        if "runtime_error_retry_count" in changes:
+            changes["runtime_error_retry_count"] = (
+                normalize_runtime_error_retry_count(
+                    changes["runtime_error_retry_count"]
+                )
+            )
+        if "recovery_attempt_limit" in changes:
+            changes["recovery_attempt_limit"] = normalize_recovery_attempt_limit(
+                changes["recovery_attempt_limit"]
+            )
         with self._config_lock:
             self._config = self._config.copy(**changes)
             save_config(self._config)

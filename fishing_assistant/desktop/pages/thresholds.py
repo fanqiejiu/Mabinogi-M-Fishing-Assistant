@@ -13,6 +13,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from fishing_assistant.config import (
+    RUNTIME_ERROR_RETRY_MAX,
+    RUNTIME_ERROR_RETRY_MIN,
+)
 from fishing_assistant.desktop.widgets import Card, ScrollSafeComboBox, ScrollSafeSlider
 from fishing_assistant.desktop.terminology import ICON_RECOGNITION_LABELS
 
@@ -112,7 +116,13 @@ class ThresholdPageMixin:
         self.cooldown_spin = self._spin_box(
             300, 2000, 800, " ms"
         )
-        self.runtime_retry_spin = self._spin_box(0, 20, 5, " 次")
+        self.runtime_retry_spin = self._spin_box(
+            RUNTIME_ERROR_RETRY_MIN, RUNTIME_ERROR_RETRY_MAX, 5, " 次"
+        )
+        self.runtime_retry_spin.setToolTip(
+            f"截图、窗口或识别循环出现临时异常时的最大自动重试次数"
+            f"（{RUNTIME_ERROR_RETRY_MIN}–{RUNTIME_ERROR_RETRY_MAX} 次，0 表示不重试立即停止）。"
+        )
         controls = [
             (
                 "识别区域宽度",
@@ -130,7 +140,7 @@ class ThresholdPageMixin:
             ("按键冷却", "避免重复发送按键", self.cooldown_spin),
             (
                 "临时错误重试",
-                "仅用于截图、窗口或识别循环异常",
+                f"仅用于截图、窗口或识别循环异常，可自定义 {RUNTIME_ERROR_RETRY_MIN}–{RUNTIME_ERROR_RETRY_MAX} 次（0 表示不重试立即停止）",
                 self.runtime_retry_spin,
             ),
         ]

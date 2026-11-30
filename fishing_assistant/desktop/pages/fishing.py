@@ -12,6 +12,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from fishing_assistant.config import (
+    RECOVERY_ATTEMPT_LIMIT_MAX,
+    RECOVERY_ATTEMPT_LIMIT_MIN,
+)
 from fishing_assistant.desktop.widgets import Card, DetailsPanel, ScrollSafeComboBox
 from fishing_assistant.desktop.pages.sectioned import SectionedPage
 
@@ -193,7 +197,13 @@ class FishingPageMixin:
         self.recovery_cooldown_spin = self._spin_box(
             1000, 10000, 4500, " ms"
         )
-        self.recovery_attempt_limit_spin = self._spin_box(1, 20, 5, " 次")
+        self.recovery_attempt_limit_spin = self._spin_box(
+            RECOVERY_ATTEMPT_LIMIT_MIN, RECOVERY_ATTEMPT_LIMIT_MAX, 5, " 次"
+        )
+        self.recovery_attempt_limit_spin.setToolTip(
+            f"指南针连续移动恢复仍未进入等待上钩状态时的最大尝试次数"
+            f"（{RECOVERY_ATTEMPT_LIMIT_MIN}–{RECOVERY_ATTEMPT_LIMIT_MAX} 次）。"
+        )
         self.recovery_forward_interval_spin = self._spin_box(0, 20, 2, " 次")
         self.recovery_forward_taps_spin = self._spin_box(1, 10, 1, " 次")
         self.recovery_w_only_count_spin = self._spin_box(1, 20, 1, " 次")
@@ -284,7 +294,7 @@ class FishingPageMixin:
                     ),
                     (
                         "恢复上限",
-                        "连续失败达到上限后停止监测",
+                        f"连续移动恢复失败达到上限后停止监测，可自定义 {RECOVERY_ATTEMPT_LIMIT_MIN}–{RECOVERY_ATTEMPT_LIMIT_MAX} 次",
                         self.recovery_attempt_limit_spin,
                     ),
                 ]
